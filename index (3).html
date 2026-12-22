@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>سباق المنعطفات</title>
+<meta name="claude:search" content="لعبة سباق ثنائية الأبعاد بالعربية للسيارات والدراجات. تتفادى العوائق وتجمع العملات والنيترو بأزرار لمس أو لوحة المفاتيح. Arabic car and bike racing dodge game.">
+<link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#1b1340;--sun:#ffd23f;--hot:#ff4d6d;--sky:#29d3c2;--txt:#fff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--txt);font-family:Changa,Tahoma,sans-serif}
+body{position:fixed;inset:0;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#hud{position:absolute;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;gap:6px;padding:8px;align-items:center}
+.s{background:#1b1340d9;border-radius:12px;padding:2px 8px;flex:1;text-align:center;font-size:12px}
+.s b{display:block;font-size:19px;color:var(--sun)}
+button{font:800 18px Changa,Tahoma,sans-serif;border:0;border-radius:16px;color:var(--ink);background:var(--sun);touch-action:none;cursor:pointer}
+button:focus-visible{outline:3px solid var(--txt)}
+#hud button{width:42px;height:46px}
+#nitro{position:absolute;top:calc(env(safe-area-inset-top,0px) + 68px);right:8px;left:8px;height:8px;background:#0006;border-radius:9px;overflow:hidden}
+#nitro i{display:block;height:100%;background:var(--sky)}
+#pad{position:absolute;bottom:0;left:0;right:0;direction:ltr;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+#pad button{height:76px;font-size:17px;opacity:.93}
+#pad button.on{transform:scale(.93);filter:brightness(1.3)}
+#k-boost{background:var(--sky)!important}#k-brake{background:var(--hot)!important}
+#ov{position:absolute;inset:0;background:#1b1340e8;display:flex;overflow:auto;padding:20px}
+#box{margin:auto;width:100%;max-width:360px;text-align:center;display:grid;gap:12px}
+h1{font-size:38px;color:var(--sun);line-height:1.3}
+#box button{padding:12px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pick button{background:#fff2;color:#fff;border:3px solid transparent}
+.pick button[aria-pressed=true]{border-color:var(--sun);background:#ffffff38}
+[hidden]{display:none!important}
+#auth{position:absolute;inset:0;background:var(--ink);display:flex;overflow:auto;padding:20px;z-index:5;touch-action:pan-y}
+#auth>div{margin:auto;width:100%;max-width:340px;display:grid;gap:12px;text-align:center}
+#auth input{font:500 17px Changa,Tahoma,sans-serif;padding:10px 14px;border-radius:12px;border:2px solid #fff4;background:#fff;color:var(--ink);width:100%;-webkit-user-select:text;user-select:text}
+#auth button{padding:12px}
+#auth .tab{background:#fff2;color:#fff}
+#auth .tab[aria-pressed=true]{background:var(--sky);color:var(--ink)}
+#err{color:#ff8fa3;min-height:1.6em}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+<div class="s">السرعة<b id="spd">0</b></div><div class="s">المسافة<b id="dst">0</b></div>
+<div class="s">النقاط<b id="pts">0</b></div><div class="s">المستوى<b id="lvl">1</b></div>
+<button id="mute" aria-label="كتم الصوت">🔊</button><button id="pause" aria-label="إيقاف مؤقت">⏸</button>
+</div>
+<div id="nitro"><i id="bar"></i></div>
+<div id="pad">
+<button id="k-left">◀ يسار</button><button id="k-right">يمين ▶</button><button id="k-brake">فرملة</button><button id="k-boost">نيترو 🔥</button>
+</div>
+<div id="ov"><div id="box">
+<h1 id="title">سباق المنعطفات</h1>
+<p id="msg">تفادَ العوائق واجمع العملات 🟡 وعبوات النيترو 🔷</p>
+<div class="pick" id="pick">
+<button data-v="car" aria-pressed="true">🏎️ سيارة<br><small>طريق سريع</small></button>
+<button data-v="bike" aria-pressed="false">🏍️ دراجة<br><small>مسار جبلي</small></button>
+</div>
+<p>أفضل نتيجة: <b id="best">0</b></p>
+<button id="go">ابدأ السباق</button>
+<button id="menu" hidden>تغيير المركبة</button>
+<button id="tilt" style="background:#fff3;color:#fff">تفعيل التحكم بالإمالة</button>
+<button id="out" style="background:#fff3;color:#fff">تسجيل الخروج</button>
+</div></div>
+<div id="auth"><div>
+<h1>سباق المنعطفات</h1>
+<div class="pick"><button class="tab" id="t-in" aria-pressed="true">تسجيل الدخول</button><button class="tab" id="t-up" aria-pressed="false">إنشاء حساب</button></div>
+<input id="user" type="email" dir="ltr" placeholder="البريد الإلكتروني" aria-label="البريد الإلكتروني" autocomplete="email">
+<input id="pass" type="password" placeholder="كلمة المرور" aria-label="كلمة المرور" autocomplete="current-password">
+<input id="pass2" type="password" placeholder="تأكيد كلمة المرور" aria-label="تأكيد كلمة المرور" autocomplete="new-password" hidden>
+<p id="err" role="alert"></p>
+<button id="send">دخول</button>
+<button id="forgot" class="tab">نسيت كلمة المرور</button>
+<button id="guest" class="tab">العب كضيف</button>
+<small>تسجيل الدخول محمي بواسطة Firebase Authentication.</small>
+</div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// الصق هنا قيم مشروعك من Firebase
+const firebaseConfig = {
+  apiKey: "PASTE",
+  authDomain: "PASTE",
+  projectId: "PASTE",
+  appId: "PASTE"
+};
+if(window.firebase && firebaseConfig.apiKey!=="PASTE") firebase.initializeApp(firebaseConfig);
+</script>
+<script>
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+let W,H,RW,PY,type='car',state='menu',best=0,muted=false,ac,tilt=0,drag=null;
+let x=0,v=0,dist=0,score=0,nitro=50,level=1,scroll=0,items=[],nextRow=0,shake=0,last=0;
+const key={left:0,right:0,brake:0,boost:0};
+try{best=+localStorage.getItem('race-best')||0}catch(e){}
+$('best').textContent=best;
+
+function size(){
+ const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+ cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+ RW=Math.min(W*.8,380);PY=H-165;
+}
+addEventListener('resize',size);size();
+
+function beep(f,t=.1,w='square',to){
+ if(muted||!ac)return;
+ const o=ac.createOscillator(),a=ac.createGain();o.type=w;
+ o.frequency.setValueAtTime(f,ac.currentTime);
+ if(to)o.frequency.exponentialRampToValueAtTime(to,ac.currentTime+t);
+ a.gain.setValueAtTime(.08,ac.currentTime);
+ a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);
+ o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+t);
+}
+// مركز الطريق: مستقيم للسيارة ومتعرج للدراجة
+function center(y){
+ if(type==='car')return W/2;
+ return W/2+Math.sin((scroll-y)/330)*Math.min((W-RW*.82)/2+25,70);
+}
+const roadW=()=>type==='car'?RW:RW*.82;
+
+function start(){
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ scroll=0;x=0;v=260;dist=0;score=0;nitro=50;level=1;items=[];nextRow=200;shake=0;
+ state='play';$('ov').hidden=true;beep(300,.3,'sawtooth',900);
+}
+function overlay(title,msg,btn,menu){
+ $('title').textContent=title;$('msg').textContent=msg;$('go').textContent=btn;
+ $('pick').hidden=state!=='menu';$('menu').hidden=!menu;$('best').textContent=best;$('ov').hidden=false;
+}
+function pause(){if(state==='play'){state='pause';overlay('متوقفة مؤقتًا','خذ نفسًا ثم أكمل','متابعة',true)}}
+function crash(){
+ state='over';shake=18;beep(160,.5,'sawtooth',40);navigator.vibrate&&navigator.vibrate(200);
+ const s=Math.floor(score),rec=s>best;
+ if(rec){best=s;try{localStorage.setItem(bestKey,s);cloudSave(s)}catch(e){}}
+ overlay(rec?'رقم قياسي جديد! 🏆':'انتهت الجولة','نقاطك '+s+' والمسافة '+Math.floor(dist)+' م','إعادة اللعب فورًا',true);
+}
+function spawn(){
+ const lanes=[-1,0,1].sort(()=>Math.random()-.5);
+ const n=Math.random()<Math.min(.15+level*.07,.6)?2:1;
+ for(let i=0;i<n;i++)items.push({l:lanes[i],y:-90,k:'ob',c:['#ff4d6d','#4d7cff','#b95cff','#ff8c2b'][Math.random()*4|0]});
+ const r=Math.random();
+ if(r<.75)items.push({l:lanes[2],y:-90,k:r<.55?'coin':'gas'});
+}
+function update(dt){
+ level=1+Math.floor(dist/400);
+ const boost=key.boost&&nitro>0&&!key.brake;
+ let target=Math.min(280+level*35,620)*(boost?1.55:1)*(key.brake?.5:1);
+ v+=(target-v)*Math.min(1,dt*3);
+ nitro=Math.max(0,nitro-(boost?28*dt:0));
+ const move=v*dt;scroll+=move;dist+=move/20;score+=move/20*(boost?2:1);
+ const half=roadW()/2,dir=Math.max(-1,Math.min(1,key.right-key.left+tilt));
+ x+=dir*roadW()*1.5*dt;
+ x=Math.max(-half+18,Math.min(half-18,x));
+ nextRow-=move;
+ if(nextRow<=0){spawn();nextRow=Math.max(v*.68,230)}
+ const px=center(PY)+x,w=type==='car'?38:20;
+ for(const o of items){
+  o.y+=move;
+  const ox=center(o.y)+o.l*roadW()/3;
+  const dx=Math.abs(ox-px),dy=Math.abs(o.y-PY);
+  if(o.k==='ob'){if(dx<(w+38)/2-4&&dy<62){crash();return}}
+  else if(dx<(w/2+18)&&dy<50){
+   o.got=true;
+   if(o.k==='coin'){score+=50;beep(900,.12,'sine',1500)}
+   else{nitro=Math.min(100,nitro+35);beep(300,.25,'triangle',1200)}
+  }
+ }
+ items=items.filter(o=>!o.got&&o.y<H+100);
+}
+function box(x,y,w,h,c,r=6){
+ g.fillStyle=c;g.beginPath();
+ if(g.roundRect)g.roundRect(x-w/2,y-h/2,w,h,r);else g.rect(x-w/2,y-h/2,w,h);
+ g.fill();
+}
+function car(x,y,c){
+ for(const s of[-1,1])for(const t of[-1,1])box(x+s*19,y+t*20,9,18,'#111',3);
+ box(x,y,38,70,c,12);box(x,y-10,28,16,'#bff5ff');box(x,y+16,28,11,'#1b1340');
+ box(x,y-1,8,4,'#fff');box(x-11,y-33,8,5,'#fff6a8',2);box(x+11,y-33,8,5,'#fff6a8',2);
+}
+function bike(x,y,c){
+ box(x,y-27,10,22,'#111',5);box(x,y+26,12,24,'#111',5);box(x,y,18,42,c,9);
+ box(x,y-17,32,5,'#ddd',2);box(x,y+4,22,24,'#1b1340',10);
+ g.fillStyle='#ffd23f';g.beginPath();g.arc(x,y-4,9,0,7);g.fill();
+}
+function draw(){
+ g.save();
+ if(shake>.5){g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.9}
+ const hill=type==='bike';
+ g.fillStyle=hill?'#2f9e6e':'#f08a4b';g.fillRect(-20,-20,W+40,H+40);
+ const rw=roadW();
+ for(let y=-20;y<H+20;y+=12){
+  const c=center(y),band=Math.floor((y-scroll)/36)&1;
+  g.fillStyle=band?'#fff':'#ff4d6d';g.fillRect(c-rw/2-9,y,rw+18,13);
+  g.fillStyle=hill?'#6b5b73':'#3b3564';g.fillRect(c-rw/2,y,rw,13);
+  if(band){g.fillStyle='#ffffffaa';g.fillRect(c-rw/6-2,y,4,13);g.fillRect(c+rw/6-2,y,4,13)}
+ }
+ // زينة جانبية
+ for(let i=-1;i<H/170+1;i++){
+  const y=i*170+scroll%170;
+  for(const s of[-1,1]){
+   const tx=center(y)+s*(rw/2+32);
+   g.fillStyle=hill?'#14553f':'#1c8f74';g.beginPath();
+   if(hill){g.moveTo(tx,y-30);g.lineTo(tx+20,y+18);g.lineTo(tx-20,y+18)}else g.arc(tx,y,17,0,7);
+   g.fill();
+  }
+ }
+ for(const o of items){
+  const ox=center(o.y)+o.l*rw/3;
+  if(o.k==='ob'){
+   if(hill){g.fillStyle='#c9bfd4';g.beginPath();g.arc(ox,o.y,21,0,7);g.fill();box(ox-5,o.y-6,13,9,'#fff8')}
+   else car(ox,o.y,o.c);
+  }else if(o.k==='coin'){
+   g.fillStyle='#ffd23f';g.beginPath();g.arc(ox,o.y,14,0,7);g.fill();box(ox,o.y,5,15,'#c98a00',2);
+  }else{box(ox,o.y,22,32,'#29d3c2');box(ox,o.y-19,10,7,'#fff',2);box(ox,o.y,6,18,'#fff',2)}
+ }
+ const px=center(PY)+x;
+ if(state==='play'&&key.boost&&nitro>0&&!key.brake){
+  for(let i=0;i<3;i++)box(px,PY+46+i*13+Math.random()*7,16-i*4,16,['#fff','#ffd23f','#ff4d6d'][i],8);
+ }
+ (hill?bike:car)(px,PY,hill?'#ff4d6d':'#29d3c2');
+ g.restore();
+}
+function loop(t){
+ const dt=Math.min((t-last)/1000||0,.033);last=t;
+ if(state==='play')update(dt);
+ draw();
+ $('spd').textContent=state==='menu'?0:Math.round(v*.4);
+ $('dst').textContent=Math.floor(dist);$('pts').textContent=Math.floor(score);
+ $('lvl').textContent=level;$('bar').style.width=nitro+'%';
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+for(const k in key){
+ const b=$('k-'+k),set=on=>{key[k]=on;b.classList.toggle('on',!!on)};
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);set(1)};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>set(0);
+ b.oncontextmenu=e=>e.preventDefault();
+}
+const map={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'boost',ArrowDown:'brake',KeyA:'left',KeyD:'right',KeyW:'boost',KeyS:'brake'};
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT'||!$('auth').hidden)return;
+ if(map[e.code]){key[map[e.code]]=1;e.preventDefault()}
+ if(e.code==='Escape'||e.code==='KeyP')state==='pause'?resume():pause();
+});
+addEventListener('keyup',e=>{if(map[e.code])key[map[e.code]]=0});
+cv.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag&&drag.id===e.pointerId&&state==='play'){x+=(e.clientX-drag.x)*1.3;drag.x=e.clientX}};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+
+function resume(){state='play';$('ov').hidden=true}
+$('go').onclick=()=>state==='pause'?resume():start();
+$('pause').onclick=pause;
+$('menu').onclick=()=>{state='menu';items=[];dist=score=x=0;level=1;overlay('سباق المنعطفات','اختر مركبتك','ابدأ السباق')};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
+for(const b of $('pick').children)b.onclick=()=>{
+ type=b.dataset.v;for(const o of $('pick').children)o.setAttribute('aria-pressed',o===b);
+};
+$('tilt').onclick=async()=>{
+ try{
+  const D=window.DeviceOrientationEvent;
+  if(D.requestPermission&&await D.requestPermission()!=='granted')throw 0;
+  addEventListener('deviceorientation',e=>{const a=e.gamma||0;tilt=Math.abs(a)<5?0:a/25});
+  $('tilt').textContent='الإمالة مفعّلة إن دعمها جهازك';
+ }catch(e){$('tilt').textContent='الإمالة غير متاحة هنا'}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+addEventListener('blur',()=>{for(const k in key)key[k]=0});
+
+var bestKey='race-best';
+let signup=false;
+const fb=window.firebase&&firebase.apps.length?firebase:null;
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const fail=m=>$('err').textContent=m;
+const doc=()=>fb.firestore().collection('users').doc(fb.auth().currentUser.uid);
+function cloudSave(n){if(fb&&fb.auth().currentUser)doc().set({best:n}).catch(()=>{})}
+function enter(id,label){
+ bestKey=id?'race-best:'+id:'race-best';
+ best=+load(bestKey)||0;$('best').textContent=best;
+ $('msg').textContent='أهلًا '+(label||'بالضيف')+'! اختر مركبتك';
+ $('out').textContent=id?'تسجيل الخروج':'تسجيل الدخول';
+ $('pass').value=$('pass2').value='';fail('');$('auth').hidden=true;
+}
+function mode(up){
+ signup=up;$('pass2').hidden=!up;fail('');
+ $('send').textContent=up?'أنشئ الحساب':'دخول';
+ $('t-in').setAttribute('aria-pressed',!up);$('t-up').setAttribute('aria-pressed',up);
+}
+async function send(){
+ const m=$('user').value.trim(),p=$('pass').value;
+ if(!fb)return fail('الحسابات تعمل بعد النشر على Firebase، العب كضيف');
+ if(signup&&p.length<8)return fail('كلمة المرور 8 أحرف على الأقل');
+ if(signup&&p!==$('pass2').value)return fail('كلمتا المرور غير متطابقتين');
+ try{
+  await fb.auth()[signup?'createUserWithEmailAndPassword':'signInWithEmailAndPassword'](m,p);
+ }catch(e){fail(signup?'تعذّر إنشاء الحساب، تحقق من البريد':'تعذّر الدخول، تحقق من البريد وكلمة المرور')}
+}
+if(fb)fb.auth().onAuthStateChanged(async u=>{
+ if(!u)return;
+ enter(u.uid,u.email.split('@')[0]);
+ try{const d=await doc().get();const c=d.exists?d.data().best:0;
+  if(c>best){best=c;$('best').textContent=best}else if(best>c)cloudSave(best);
+ }catch(e){}
+});
+$('forgot').onclick=async()=>{
+ const m=$('user').value.trim();
+ if(!fb||!m)return fail('اكتب بريدك أولًا (بعد النشر)');
+ try{await fb.auth().sendPasswordResetEmail(m)}catch(e){}
+ fail('إن كان البريد مسجلًا فستصلك رسالة');
+};
+$('t-in').onclick=()=>mode(false);$('t-up').onclick=()=>mode(true);
+$('send').onclick=send;$('guest').onclick=()=>enter('');
+$('auth').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')send()};
+$('out').onclick=()=>{$('menu').onclick();if(fb)fb.auth().signOut();$('auth').hidden=false};
+</script>
+</body>
+</html>
